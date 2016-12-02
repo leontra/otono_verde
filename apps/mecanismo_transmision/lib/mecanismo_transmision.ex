@@ -1,0 +1,2 @@
+defmodule MecanismoTransmision do
+end

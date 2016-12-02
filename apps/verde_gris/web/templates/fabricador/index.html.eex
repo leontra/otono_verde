@@ -1,0 +1,14 @@
+<div id="pageSection" class="jumbotron" pageid="canvas_p">
+  <h2><%= gettext "%{name}", name: "Fabricador" %></h2>
+</div>
+<div id="canvasContainer">
+	<div id="interfaz">
+	</div>
+	<div id="cantidad">
+		<p id="normal">10000<span id="score">/0</span></p>
+	</div>
+</div>
+
+<script src="<%= static_path(@conn, "/js/jquery.min.js") %>"></script>
+<script src="<%= static_path(@conn, "/js/appFabrica.js") %>"></script>
+<script>require("web/static/js/appFabrica").FabricaApp.run()</script>

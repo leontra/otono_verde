@@ -1,0 +1,3 @@
+<div id="pageSection" class="jumbotron" pageid="canvas_p">
+  <h2><%= gettext "%{name}", name: "Verde con Gris" %></h2>
+</div>
