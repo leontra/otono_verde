@@ -17,9 +17,16 @@ defmodule VerdeGris.TransmisionChannelTest do
       assert_reply ref, :ok, %{conectado: true}
   end
 
+  test "iniciar conexion con transmision y recibir un mensaje de conectado", %{socket: socket} do
+      ref = push socket, "transmision:iniciar_conexion_cliente", %{ }
+      assert_reply ref, :ok, %{conectado: true}
+      assert_broadcast "on_conectado", %{"conectado" => true}
+  end
+
   test "iniciar conexion con transmision para comenzar a jugar como fabrica", %{socket: socket} do
       ref = push socket, "transmision:iniciar_conexion_fabrica", %{ }
       assert_reply ref, :ok, %{conectado: true}
+      assert_broadcast "on_conectado", %{"conectado" => true}
   end
 
   #@tag :skip
@@ -57,5 +64,5 @@ defmodule VerdeGris.TransmisionChannelTest do
 
       assert_broadcast "objeto", %{"x" => 122, "y" => 125}
   end
-  
+
 end

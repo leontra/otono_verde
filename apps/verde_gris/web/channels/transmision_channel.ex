@@ -74,10 +74,12 @@ defmodule VerdeGris.TransmisionChannel do
   end
 
   defp probar_conexion({:ok, :conectado}, socket) do
+      broadcast socket, "on_conectado", %{"conectado" => true}
       {:reply, {:ok, %{conectado: true}}, socket}
   end
 
   defp probar_conexion({:error, :sin_conexion}, socket) do
+      broadcast socket, "on_conectado", %{"conectado" => false}
       {:reply, {:ok, %{conectado: false}}, socket}
   end
 

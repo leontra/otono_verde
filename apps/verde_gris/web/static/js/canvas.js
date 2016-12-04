@@ -14,16 +14,16 @@ JUEGO.deltaTime = 0.0;
 JUEGO.prevTime = Date.now();
 JUEGO.deAquiSalioLaFigura = false;
 
-function Initialize()
+function Initialize( tipoJugador )
 {
-	JUEGO.canvas = new Lienzo(512, 512);
+	JUEGO.canvas = new Lienzo(640, 640);
 	JUEGO.canvas.iniciarLienzo();
 
 	JUEGO.interfaz = new Interfaz();
-	JUEGO.interfaz.iniciarBotones();
+	JUEGO.interfaz.iniciarBotones( tipoJugador );
 
-	JUEGO.senial = new Senial();
-	JUEGO.senial.prepararNueva();
+	//JUEGO.senial = new Senial();
+	//JUEGO.senial.prepararNueva();
 };
 
 function Lienzo(w, h)
@@ -37,6 +37,7 @@ function Lienzo(w, h)
 	this.listaLineas = [[], []];
 	this.nodos = [];
 	this.nodosRecibidos = [];
+	this.nodosMomentaneos = [];
 	this.nodoClick = null;
 	this.seApretoNodo = false;
 	this.seMando = false;
@@ -46,9 +47,9 @@ function Lienzo(w, h)
 
 Lienzo.prototype.iniciarLienzo = function()
 {
-    this.getCanvas();
+    this.getCanvas( );
     this.iniciarGrid(32, 25);
-    this.iniciarJuego();
+    this.iniciarJuego( );
 };
 
 Lienzo.prototype.getCanvas = function()
@@ -56,8 +57,9 @@ Lienzo.prototype.getCanvas = function()
 	this.lienzo = document.createElement("canvas");
 	this.lienzo.width = this.width;
 	this.lienzo.height = this.height;
+	this.lienzo.setAttribute('id', 'myCanvas');
 	this.context = this.lienzo.getContext("2d");
-  this.lienzo.addEventListener("mousedown", JUEGO.ClickCanvas);
+  	this.lienzo.addEventListener("mousedown", JUEGO.ClickCanvas);
 	document.getElementById("canvasContainer").appendChild(this.lienzo);
 };
 
@@ -89,13 +91,9 @@ Lienzo.prototype.iniciarGridVertical = function(alto, numero)
 	}
 };
 
-function Linea(x1, y1, x2, y2)
+Lienzo.prototype.setBackgroundActivo = function( )
 {
-	this.x1 = x1;
-	this.y1 = y1;
-
-	this.x2 = x2;
-	this.y2 = y2;
+	document.querySelector('#myCanvas').classList.add('canvas-activo');
 }
 
 Lienzo.prototype.probarDibujado = function()
@@ -112,31 +110,55 @@ Lienzo.prototype.iniciarJuego = function()
 	this.tickInterval = setInterval(JUEGO.tick, 1000/10);
 };
 
-Lienzo.prototype.agregarFiguraRecibida = function(datos)
+Lienzo.prototype.procesarFiguraRecibida = function( objeto )
 {
-	console.log(datos);
-	for(var i = 0; i < datos.length; ++i)
+	if(objeto.terminado)
+		this.agregarFiguraRecibida( objeto.nodos )
+	else
+		this.agregarNodoRecibido( objeto.nodo )
+}
+
+Lienzo.prototype.agregarFiguraRecibida = function( nodos )
+{
+	for(var i = 0; i < nodos.length; ++i)
 	{
-		let nodo = datos[i];
+		let nodo = nodos[i];
 		let punto = new Nodo(nodo.x, nodo.y)
 		punto.color = '#3FE';
 		this.nodosRecibidos.push(punto);
 	};
 }
 
-var ultimoIndex = 0;
-
-Lienzo.prototype.agregarFiguraRecibidaFabrica = function(index, datos)
+Lienzo.prototype.agregarNodoRecibido = function( nodo )
 {
-	console.log("Index: " + index + "  -  objeto: ", datos);
-	ultimoIndex = index;
-	for(var i = 0; i < datos.length; ++i)
+	let objNodo = { }
+	objNodo.tiempoInicial = Date.now()
+	objNodo.pintar = true;
+	objNodo.nodo = new Nodo(nodo.x, nodo.y)
+	objNodo.nodo.color = '#3A7';
+	this.nodosMomentaneos.push( objNodo );
+}
+
+Lienzo.prototype.agregarFiguraRecibidaFabrica = function( objeto )
+{
+	if(!objeto.terminado)
 	{
-		let nodo = datos[i];
+		console.log(objeto.nodo);
+		let nodo = objeto.nodo;
 		let punto = new Nodo(nodo.x, nodo.y)
-		punto.color = '#5CE';
+		punto.color = '#397';
 		this.nodosRecibidos.push(punto);
-	};
+	}
+	else
+	{
+		for(var i = 0; i < datos.length; ++i)
+		{
+			let nodo = datos[i];
+			let punto = new Nodo(nodo.x, nodo.y)
+			punto.color = '#5CE';
+			this.nodosRecibidos.push(punto);
+		}
+	}
 }
 
 Lienzo.prototype.limpiarPantalla = function()
@@ -164,6 +186,7 @@ Lienzo.prototype.dibujar = function(deltaTime)
 	this.dibujarMandadoSuccess();
 	this.dibujarLineasEntreNodos();
 	this.dibujarNodos();
+	this.dibujarNodosMomentaneos();
 	this.dibujarFiguraRecibida();
 };
 
@@ -202,6 +225,21 @@ Lienzo.prototype.dibujarLinea = function(linea)
 	this.context.closePath();
 };
 
+Lienzo.prototype.dibujarNodosMomentaneos = function( )
+{
+	let ctx = this.context;
+	this.nodosMomentaneos.forEach(function( nodoObj )
+	{
+		var tiempoEnDibujado = Date.now() - nodoObj.tiempoInicial;
+		if(tiempoEnDibujado > 3000) return;
+
+		nodoObj.pintar = !nodoObj.pintar;
+
+		if(nodoObj.pintar)
+			nodoObj.nodo.dibujar(ctx);
+	});
+}
+
 Lienzo.prototype.dibujarNodos = function()
 {
 	for(var i = 0; i < this.nodos.length; ++i)
@@ -220,7 +258,7 @@ Lienzo.prototype.dibujarArista = function(linea)
 	this.context.moveTo(linea.x1, linea.y1);
 	this.context.lineTo(linea.x2, linea.y2);
 	this.context.strokeStyle = "#CA3";
-	this.context.lineWidth=5;
+	this.context.lineWidth = 5;
 	this.context.stroke();
 	this.context.closePath();
 };
@@ -231,9 +269,17 @@ Lienzo.prototype.dibujarFiguraRecibida = function()
 		this.nodosRecibidos[i].dibujar(this.context);
 }
 
+function Linea(x1, y1, x2, y2)
+{
+	this.x1 = x1;
+	this.y1 = y1;
+
+	this.x2 = x2;
+	this.y2 = y2;
+}
+
 JUEGO.ClickCanvas = event =>
 {
-  console.log('Click');
 	JUEGO.canvas.OnMouseDown(event);
 };
 
@@ -354,7 +400,7 @@ Nodo.prototype.dibujar = function(context)
 	context.strokeStyle = this.color;
 	context.stroke();
 	context.fillStyle = this.color;
-  context.fill();
+  	context.fill();
 	context.closePath();
 };
 
@@ -367,7 +413,8 @@ JUEGO.tick = function()
 {
 	JUEGO.clock();
 	JUEGO.canvas.dibujar(JUEGO.deltaTime);
-	JUEGO.senial.dibujar(JUEGO.canvas.context, JUEGO.deltaTime);
+	FABRICA.tick(JUEGO.deltaTime);
+	//JUEGO.senial.dibujar(JUEGO.canvas.context, JUEGO.deltaTime);
 };
 
 JUEGO.clock = function()
@@ -388,12 +435,15 @@ function Interfaz()
 	this.cantidadASumar = 1000.0;
 }
 
-Interfaz.prototype.iniciarBotones = function()
+Interfaz.prototype.iniciarBotones = function( tipoJugador )
 {
-	this.iniciarMandarButton();
-	this.iniciarBorrarButton();
 	this.iniciarConexionButton();
-	this.iniciarRespuestaButton();
+	this.iniciarBorrarButton();
+
+	if(tipoJugador === "fabrica")
+		this.iniciarRespuestaButton();
+	else
+		this.iniciarMandarButton();
 };
 
 Interfaz.prototype.iniciarMandarButton = function()
@@ -441,7 +491,7 @@ Interfaz.prototype.mandarButtonClick = function()
 	console.log("mandar figura");
 	JUEGO.canvas.seMando = true;
 	JUEGO.interfaz.revisarSiSeCompletoFigura();
-	JUEGO.senial.prepararNueva();
+	//JUEGO.senial.prepararNueva();
 	JUEGO.canvas.borrarNodosYLineasEntreEllas();
 };
 
@@ -450,8 +500,8 @@ Interfaz.prototype.revisarSiSeCompletoFigura = function()
 	var numNodos = JUEGO.canvas.nodos.length;
 	var numLineas = JUEGO.canvas.listaLineasNodos.length;
 
-	if(numNodos > 0 && numNodos == numLineas)
-		JUEGO.interfaz.sumarCantidad();
+	/*if(numNodos > 0 && numNodos == numLineas)
+		JUEGO.interfaz.sumarCantidad();*/
 };
 
 Interfaz.prototype.borrarButtonClick = function()
@@ -636,6 +686,328 @@ Senial.prototype.terminarDeDibujarPunto = function()
 	this.time = 0;
 };
 
+function LienzoCliente(w, h, id)
+{
+	this.id = id;
+	this.width = w;
+	this.height = h;
+	this.lienzo = null;
+	this.color = "#7F7F7F";
+	this.context = null;
+	this.activo = false;
+	this.nodosFigura = [];
+	this.nodosAEliminar = [];
+	this.listaLineas = [[], []];
+	this.listaLineasNodos = [];
+	this.flash = {valor: false, tiempo: 0}
+
+	this.initCanvas( );
+	this.iniciarGrid( );
+}
+
+LienzoCliente.prototype.initCanvas = function( )
+{
+	this.lienzo = document.createElement("canvas");
+	this.lienzo.width = this.width;
+	this.lienzo.height = this.height;
+	this.lienzo.setAttribute('id', 'canvas_' + this.id);
+	this.lienzo.classList.add('canvas_cliente');
+	this.lienzo.addEventListener('click', FABRICA.OnLienzoClienteClick)
+	this.context = this.lienzo.getContext("2d");
+	var divCanvas = document.createElement("div");
+	divCanvas.classList.add('canvas-section');
+	var titulo = document.createElement("h5");
+	titulo.innerHTML = "Cliente " + this.id;
+	divCanvas.appendChild(titulo);
+	divCanvas.appendChild(this.lienzo);
+	document.getElementById("canvasClientesContainer").appendChild(divCanvas);
+}
+
+LienzoCliente.prototype.iniciarGrid = function( )
+{
+	var ancho = this.lienzo.width / 12;
+	var alto = this.lienzo.height / 12;
+	this.iniciarGridHorizontal(ancho, 12);
+	this.iniciarGridVertical(alto, 12);
+}
+
+LienzoCliente.prototype.iniciarGridHorizontal = function(ancho, numero)
+{
+	for(var i = 0; i < numero; ++i)
+	{
+		var posX = ancho + (ancho * i);
+		var linea = new Linea(posX, 0, posX, this.lienzo.height);
+		this.listaLineas[0].push(linea);
+	}
+};
+
+LienzoCliente.prototype.iniciarGridVertical = function(alto, numero)
+{
+	for(var i = 0; i < numero; ++i)
+	{
+		var posY = alto + (alto * i);
+		var linea = new Linea(0, posY, this.lienzo.width, posY);
+		this.listaLineas[1].push(linea);
+	}
+};
+
+LienzoCliente.prototype.setActivo = function( activar )
+{
+	console.log(activar);
+	this.activo = activar;
+}
+
+LienzoCliente.prototype.actualizarDibujado = function( dt )
+{
+	this.context.clearRect(0, 0, this.width, this.height);
+	this.dibujarComoActivo();
+	this.dibujarFlashEnPantalla( dt );
+	this.dibujarGrid( );
+	let ctx = this.context;
+	this.nodosAEliminar.forEach(function( nodoObj )
+	{
+		var tiempoEnDibujado = Date.now() - nodoObj.tiempoInicial;
+		if(tiempoEnDibujado > 3000) return;
+
+		nodoObj.pintar = !nodoObj.pintar;
+
+		if(nodoObj.pintar)
+			nodoObj.nodo.dibujar(ctx);
+	});
+
+	if(this.nodosFigura.length)
+	{
+		this.dibujarLineasEntreNodos();
+
+		this.nodosFigura.forEach(function( nodo )
+		{
+			nodo.dibujar(ctx);
+		});
+
+	}
+
+}
+
+LienzoCliente.prototype.dibujarComoActivo = function( )
+{
+	if(!this.activo) return;
+
+	this.context.beginPath();
+	this.context.rect(0, 0, this.width, this.height);
+	this.context.fillStyle = "#71F8E5";
+	this.context.fill();
+	this.context.closePath();
+}
+
+LienzoCliente.prototype.dibujarGrid = function()
+{
+	this.dibujarLineasHorizontales();
+	this.dibujarLineasVerticales();
+};
+
+LienzoCliente.prototype.dibujarLineasHorizontales = function()
+{
+	for(var i = 0; i < this.listaLineas[1].length; ++i)
+	{
+		var linea = this.listaLineas[1][i];
+		this.dibujarLinea(linea);
+	}
+};
+
+LienzoCliente.prototype.dibujarLineasVerticales = function()
+{
+	for(var i = 0; i < this.listaLineas[0].length; ++i)
+	{
+		var linea = this.listaLineas[0][i];
+		this.dibujarLinea(linea);
+	}
+}
+
+LienzoCliente.prototype.dibujarLinea = function(linea)
+{
+	this.context.beginPath();
+	this.context.moveTo(linea.x1, linea.y1);
+	this.context.lineTo(linea.x2, linea.y2);
+	this.context.strokeStyle = "#555";
+	this.context.lineWidth = .4;
+	this.context.stroke();
+	this.context.closePath();
+};
+
+LienzoCliente.prototype.dibujarLineasEntreNodos = function()
+{
+	for(var i = 0; i < this.listaLineasNodos.length; ++i)
+		this.dibujarArista(this.listaLineasNodos[i]);
+}
+
+LienzoCliente.prototype.dibujarArista = function(linea)
+{
+	this.context.beginPath();
+	this.context.moveTo(linea.x1, linea.y1);
+	this.context.lineTo(linea.x2, linea.y2);
+	this.context.strokeStyle = "#CA3";
+	this.context.lineWidth = 2;
+	this.context.stroke();
+	this.context.closePath();
+}
+
+LienzoCliente.prototype.dibujarFiguraConNodos = function( nodos )
+{
+	this.nodosFigura = [];
+	this.listaLineasNodos = [];
+	var self = this;
+	nodos.forEach(function( nodo, index )
+	{
+		let punto = new Nodo(nodo.x / 2, nodo.y / 2);
+		punto.radio = 3;
+		self.nodosFigura.push( punto );
+		if(index <= 0) return;
+		self.formarLineasEntreNodos( index - 1, index );
+	});
+
+	this.formarLineasEntreNodos( 0, this.nodosFigura.length - 1);
+}
+
+LienzoCliente.prototype.formarLineasEntreNodos = function( indexUno, indexDos )
+{
+	var nodoUno = this.nodosFigura[ indexUno ];
+	var nodoDos = this.nodosFigura[ indexDos ];
+
+	var lineaNueva = new Linea(nodoUno.x, nodoUno.y, nodoDos.x, nodoDos.y);
+	this.listaLineasNodos.push(lineaNueva);
+};
+
+LienzoCliente.prototype.dibujarNodoMomentaneo = function( nodo )
+{
+	console.log("Dibujar nodo: ", nodo);
+	let objNodo = { }
+	objNodo.tiempoInicial = Date.now()
+	objNodo.pintar = true;
+	objNodo.nodo = new Nodo(nodo.x / 2, nodo.y / 2)
+	objNodo.nodo.radio = 3;
+	this.nodosAEliminar.push( objNodo )
+}
+
+LienzoCliente.prototype.dibujarFlashEnPantalla = function( dt )
+{
+	if(this.flash.valor)
+	{
+		var tiempoEnDibujado = Date.now() - this.flash.tiempo;
+		if(tiempoEnDibujado > 200)
+		{
+			this.flash.valor = false;
+			this.flash.tiempo = 0;
+			return;
+		}
+
+		this.context.beginPath();
+		this.context.rect(0, 0, this.width, this.height);
+		this.context.fillStyle = "#999";
+		this.context.fill();
+		this.context.closePath();
+	}
+}
+
+LienzoCliente.prototype.limpiarNodosYCanvas = function( )
+{
+	this.nodosFigura = [];
+	this.nodosAEliminar = [];
+	this.listaLineasNodos = [];
+	this.flash = {valor: true, tiempo: Date.now()};
+}
+
+LienzoCliente.prototype.tick = function( dt )
+{
+	this.actualizarDibujado( dt );
+}
+
+var FABRICA = FABRICA || {};
+FABRICA.listaClientes = [];
+FABRICA.indexAResponder = -1;
+
+FABRICA.OnLienzoClienteClick = evento =>
+{
+	let index = Number(evento.target.getAttribute('id').split('_')[1]);
+	FABRICA.indexAResponder = index;
+	FABRICA.listaClientes.forEach(function( clienteObj )
+	{
+		console.log(clienteObj);
+		if(clienteObj.index === index)
+			clienteObj.lienzo.setActivo( true )
+		else
+			clienteObj.lienzo.setActivo( false )
+	})
+}
+
+FABRICA.revisarSiElClienteEsNuevo = index =>
+{
+	let yaSeHaRegistrado = false;
+	FABRICA.listaClientes.forEach(function( clienteObj )
+	{
+		if(clienteObj.index === index)
+			yaSeHaRegistrado = true;
+	})
+
+	if(!yaSeHaRegistrado)
+		FABRICA.registrarNuevoCliente(index)
+}
+
+FABRICA.registrarNuevoCliente = index =>
+{
+	var clienteObj = {}
+	clienteObj.index = index;
+	clienteObj.lienzo = new LienzoCliente(320, 320, index);
+	FABRICA.listaClientes.push(clienteObj);
+}
+
+FABRICA.recibirObjetoPorParteDelCliente = (objeto, index) =>
+{
+	if(objeto.terminado)
+		FABRICA.procesarObjetoTerminado( objeto, index );
+	else
+		FABRICA.procesarObjetoNoTerminado( objeto, index );
+}
+
+FABRICA.procesarObjetoTerminado = (objeto, index) =>
+{
+	let lienzo = FABRICA.encontrarLienzoClienteConIndex( index );
+	lienzo.dibujarFiguraConNodos(objeto.nodos);
+}
+
+FABRICA.procesarObjetoNoTerminado = (objeto, index) =>
+{
+	let lienzo = FABRICA.encontrarLienzoClienteConIndex( index );
+	lienzo.dibujarNodoMomentaneo(objeto.nodo);
+}
+
+FABRICA.encontrarLienzoClienteConIndex = index =>
+{
+	var lienzo = null;
+	FABRICA.listaClientes.forEach(function( clienteObj )
+	{
+		if(clienteObj.index === index)
+			lienzo = clienteObj.lienzo;
+	})
+
+	return lienzo;
+}
+
+FABRICA.responderFigura = ( ) =>
+{
+	console.log(FABRICA.indexAResponder)
+	let lienzo = FABRICA.encontrarLienzoClienteConIndex( FABRICA.indexAResponder )
+	console.log(lienzo)
+	lienzo.limpiarNodosYCanvas( );
+}
+
+FABRICA.tick = deltaTime =>
+{
+	FABRICA.listaClientes.forEach(function( clienteObj )
+	{
+		clienteObj.lienzo.tick( deltaTime );
+	})
+}
+
 var RANDOM = RANDOM || {};
 
 RANDOM.NuevaSenial = function()
@@ -648,50 +1020,80 @@ RANDOM.obtenerNuevo = function(inicio, final)
 	return Math.floor((Math.random() * inicio) + final);
 };
 
-function probarFiguraRecibida(data)
+function procesarFiguraRecibida(data)
 {
-	/*if(JUEGO.deAquiSalioLaFigura)
-	{
-		JUEGO.deAquiSalioLaFigura = false
-		return
-	}*/
-
-	JUEGO.canvas.agregarFiguraRecibida(data);
+	JUEGO.canvas.procesarFiguraRecibida(data);
 }
 
-function probarFiguraRecibidaFabrica(index, datos)
+function probarFiguraRecibidaFabrica(datos)
 {
-	JUEGO.canvas.agregarFiguraRecibidaFabrica(index, datos);
+	JUEGO.canvas.agregarFiguraRecibidaFabrica(datos);
+}
+
+JUEGO.obtenerNodoAMandar = (x, y) =>
+{
+	let objeto = { };
+	objeto.terminado = false;
+	objeto.nodo = new Nodo(x, y)
+	return objeto;
+}
+
+JUEGO.obtenerObjetoAMandar = () =>
+{
+	let objeto = {}
+	objeto.terminado = true;
+	objeto.nodos = JUEGO.canvas.nodos;
+	return objeto;
 }
 
 var Canvas = {
 
-  Init: evento =>
-  {
-    let canvas = new Lienzo(512, 512)
-    Initialize()
-  },
+	Init: (tipoJugador) =>
+	{
+	    let canvas = new Lienzo(512, 512)
+		Initialize(tipoJugador)
+	},
 	mandarFigura: evento =>
 	{
 		JUEGO.interfaz.mandarButtonClick()
 		JUEGO.deAquiSalioLaFigura = true
 	},
-	obtenerNodosAMandar: evento =>
+
+	obtenerNodoAMandar: (x, y) =>
 	{
-		return JUEGO.canvas.nodos
-	},
-	obtenerUltimoIndex: () =>
-	{
-		return ultimoIndex;
-	},
-	figuraRecibida: datos =>
-	{
-		probarFiguraRecibida(datos)
+		return JUEGO.obtenerNodoAMandar( x, y );
 	},
 
-	figuraRecibidaFabrica: (index, datos) =>
+	obtenerObjetoAMandar: terminado =>
 	{
-		probarFiguraRecibidaFabrica(index, datos);
+		return JUEGO.obtenerObjetoAMandar( );
+	},
+
+	obtenerIndexAResponder: () =>
+	{
+		return FABRICA.indexAResponder;
+	},
+
+	figuraRecibida: datos =>
+	{
+		procesarFiguraRecibida(datos)
+	},
+
+	figuraRecibidaFabrica: (index, objeto) =>
+	{
+		FABRICA.revisarSiElClienteEsNuevo( index );
+		FABRICA.recibirObjetoPorParteDelCliente( objeto, index );
+		//probarFiguraRecibidaFabrica( datos );
+	},
+
+	activar: ( ) =>
+	{
+		JUEGO.canvas.setBackgroundActivo();
+	},
+
+	responderFigura: ( ) =>
+	{
+		FABRICA.responderFigura();
 	}
 
 

@@ -23,8 +23,9 @@ body {
 
 /* Custom page header */
 .header {
-  border-bottom: 1px solid #e5e5e5;
+  border-bottom: 1px solid #789;
 }
+
 .logo {
   width: 519px;
   height: 71px;
@@ -44,7 +45,7 @@ body {
 /* Customize container */
 @media (min-width: 768px) {
   .container {
-    max-width: 730px;
+    max-width: 100%;
   }
 }
 .container-narrow > hr {
@@ -80,17 +81,59 @@ body {
   }
 }
 
+#pageSection {
+    background: #EFEFEF;
+}
+
 
 canvas { display: block; margin: auto auto; margin-top: 20px;
 			border: 1px solid #444; box-shadow: inset 1px 1px 1px #333;
-			background: rgb(245, 245, 245); }
+			background: rgb(45, 45, 45); }
 
-#interfaz { width: 50%; margin: 0 auto; display: block; margin-top: 60px; }
+.canvas-activo {
+    background: rgb(245, 245, 245);
+}
 
-button { background: #555;
+#canvasClientesContainer {
+    display: table;
+}
+
+.canvas-section {
+    display: inline-block;
+    margin: 28px;
+    border: 1px solid #999;
+}
+
+.canvas-section h5 {
+    text-align: center;;
+    font-size: 17px;
+    color: #555;
+    font-weight: bold;
+    line-height: 24px;
+    margin: 0;
+    margin-top: 10px;
+}
+
+.canvas_cliente {
+    background: rgba(150, 230, 170, .8);
+    box-shadow: none;
+    display: block;
+    border: none;
+    margin-top: 10px;
+}
+
+#interfaz {
+    width: 100%;
+    margin: 0 auto;
+    display: block;
+    margin-top: 60px;
+}
+
+button {
+    background: #7A7;
     border: none;
     padding: 12px;
-    box-shadow: 1px 2px 2px 1px #333;
+    box-shadow: 1px 2px 2px 1px #789;
     display: inline;
     margin-right: 30px;
     color: white;
@@ -98,7 +141,8 @@ button { background: #555;
 }
 
 button:hover {
-	background: #122;
+	background: #AAA;
+    box-shadow: 1px 1px 1px 0px #789;
 }
 
 #cantidad {

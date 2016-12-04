@@ -1,13 +1,19 @@
 <div id="pageSection" class="jumbotron" pageid="canvas_p">
   <h2><%= gettext "%{name}", name: "Geomaro" %></h2>
 </div>
+
 <div id="canvasContainer">
-	<div id="interfaz">
-	</div>
-	<div id="cantidad">
-		<p id="normal">10000<span id="score">/0</span></p>
-	</div>
 </div>
 
+<div id="interfaz">
+</div>
+
+<!--<div id="cantidad">
+	<p id="normal">10000<span id="score">/0</span></p>
+</div>-->
+
+<script>
+    let tipoJugador = "cliente";
+</script>
 <script src="<%= static_path(@conn, "/js/jquery.min.js") %>"></script>
 <script src="<%= static_path(@conn, "/js/app.js") %>"></script>

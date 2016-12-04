@@ -5,113 +5,83 @@
 // and connect at the socket path in "lib/my_app/endpoint.ex":
 import {Socket} from "phoenix"
 import logica from "./canvas"
-logica.canvas.Init()
+import idGenObj from "./id_gen"
+
+logica.canvas.Init( tipoJugador )
 
 let socket = new Socket("/socket", {params: {token: window.userToken}})
 
-// When you connect, you'll often need to authenticate the client.
-// For example, imagine you have an authentication plug, `MyAuth`,
-// which authenticates the session and assigns a `:current_user`.
-// If the current user exists you can assign the user's token in
-// the connection for use in the layout.
-//
-// In your "web/router.ex":
-//
-//     pipeline :browser do
-//       ...
-//       plug MyAuth
-//       plug :put_user_token
-//     end
-//
-//     defp put_user_token(conn, _) do
-//       if current_user = conn.assigns[:current_user] do
-//         token = Phoenix.Token.sign(conn, "user socket", current_user.id)
-//         assign(conn, :user_token, token)
-//       else
-//         conn
-//       end
-//     end
-//
-// Now you need to pass this token to JavaScript. You can do so
-// inside a script tag in "web/templates/layout/app.html.eex":
-//
-//     <script>window.userToken = "<%= assigns[:user_token] %>";</script>
-//
-// You will need to verify the user token in the "connect/2" function
-// in "web/channels/user_socket.ex":
-//
-//     def connect(%{"token" => token}, socket) do
-//       # max_age: 1209600 is equivalent to two weeks in seconds
-//       case Phoenix.Token.verify(socket, "user socket", token, max_age: 1209600) do
-//         {:ok, user_id} ->
-//           {:ok, assign(socket, :user, user_id)}
-//         {:error, reason} ->
-//           :error
-//       end
-//     end
-//
-// Finally, pass the token on connect as below. Or remove it
-// from connect if you don't care about authentication.
-
-var _getRandomInt = function( min, max ) {
-    return Math.floor( Math.random() * ( max - min + 1 ) ) + min;
-}
-
-var mi_id = function( )
-{
-     var length = 8;
-     var timestamp = +new Date;
-     var ts = timestamp.toString();
-     var parts = ts.split( "" ).reverse();
-     var id = "";
-
-     for( var i = 0; i < length; ++i ) {
-        var index = _getRandomInt( 0, parts.length - 1 );
-        id += parts[index];
-     }
-
-     return String(id);
-}
-
-var mi_id = mi_id();
-//console.log("unique_id", mi_id);
-
-
 socket.connect()
 //let channel           = socket.channel("game_data:lobby", {})
-let channel           = socket.channel("game_transmision:" + mi_id, { })
-let canvas            = $("#canvasContainer")
+let channel = null;
+if(tipoJugador === "cliente")
+    channel = socket.channel("game_transmision:" + idGenObj.idGen.newId(), { })
+else
+    channel = socket.channel("game_transmision:fabrica", { })
+
+/// Events Listeners
 
 $("#interfaz").on("click", "#conexionButton", evento =>
 {
-  console.log('On conectar');
-  //channel.push("figura-for-response", "nueva figura")
-
-  //let nodos = logica.canvas.obtenerNodosAMandar()
-  //logica.canvas.mandarFigura()
-  //console.log("Mandar", nodosAMandar);
-  //console.log("Nodos: ", nodos);
-  channel.push("transmision:iniciar_conexion_cliente", { })
-  //channel.push("shout", {"objeto": "data"});
-  //channel.push("transmision:iniciar_conexion_fabrica", { })
-  //channel.push("counter:increment")
+    if(tipoJugador === "cliente")
+        channel.push("transmision:iniciar_conexion_cliente", { })
+    else
+        channel.push("transmision:iniciar_conexion_fabrica", { })
 })
+
+$("#canvasContainer").on("click", "#myCanvas", evento =>
+{
+    let objMandar = logica.canvas.obtenerNodoAMandar( evento.offsetX, evento.offsetY )
+    if(tipoJugador === "cliente")
+    {
+        channel.push("transmision:transmitir_objeto", {"objeto": objMandar})
+    }
+    else
+    {
+        let indexAResponder = logica.canvas.obtenerIndexAResponder();
+        if(indexAResponder < 0)
+        {
+            return;
+        }
+        channel.push("transmision:responder_transmision_objeto", {"index": indexAResponder, "objeto": objMandar})
+    }
+});
 
 $("#interfaz").on("click", "#mandarButton", evento =>
 {
-  console.log('On mandar');
-  //channel.push("figura-for-response", "nueva figura")
+    if(tipoJugador === "fabrica") return;
+    let objMandar = logica.canvas.obtenerObjetoAMandar( )
+    logica.canvas.mandarFigura()
+    channel.push("transmision:transmitir_objeto", {"objeto": objMandar})
+})
 
-  let nodos = logica.canvas.obtenerNodosAMandar()
+$("#interfaz").on("click", "#responderButton", evento =>
+{
+  //channel.push("figura-for-response", "nueva figura")
+  let indexAResponder = logica.canvas.obtenerIndexAResponder();
+  if(indexAResponder < 0)
+  {
+      alert("No se ha elegido un cliente al cual responder");
+      return;
+  }
+  let objMandar = logica.canvas.obtenerObjetoAMandar()
   logica.canvas.mandarFigura()
-  let data = {nodos: nodos}
+  logica.canvas.responderFigura()
   // Se tiene que mandar siempre un objeto como el valor de la llave "objeto"
-  channel.push("transmision:transmitir_objeto", {"objeto": data})
+  channel.push("transmision:responder_transmision_objeto", {"index": indexAResponder, "objeto": objMandar})
+  console.log("On responder", indexAResponder);
   //channel.push("counter:increment")
 })
 
+
+/// Channel events
+
+channel.on("on_conectado", msg => {
+    logica.canvas.activar();
+})
+
 channel.on("user:entered", msg => {
-  console.log("Usuario nuevo: ", msg);
+    console.log("Usuario nuevo: ", msg);
 })
 
 channel.on('phx_reply', payload =>
@@ -145,7 +115,16 @@ channel.on('objeto', payload =>
 {
   if (payload != undefined)
   {
-      logica.canvas.figuraRecibida(payload.nodos)
+      logica.canvas.figuraRecibida(payload)
+  }
+
+})
+
+channel.on('objeto_fabrica', payload =>
+{
+  if (payload != undefined)
+  {
+      logica.canvas.figuraRecibidaFabrica(payload.index, payload.objeto)
   }
 
 })
