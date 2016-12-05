@@ -14,6 +14,15 @@ JUEGO.deltaTime = 0.0;
 JUEGO.prevTime = Date.now();
 JUEGO.deAquiSalioLaFigura = false;
 
+JUEGO.tiempoMaxCongelacion = 35000;
+JUEGO.gallinas = [];
+JUEGO.maxGallinas = 60;
+JUEGO.tiempoDeEsperaParaUnaNuevaGallina = 3000;
+JUEGO.tiempoAnterior = 0;
+JUEGO.activarGallinas = false;
+JUEGO.gallinasActivas = 0;
+JUEGO.gallinasAtrapadas = 0;
+
 function Initialize( tipoJugador )
 {
 	JUEGO.canvas = new Lienzo(640, 640);
@@ -37,18 +46,21 @@ function Lienzo(w, h)
 	this.listaLineas = [[], []];
 	this.nodos = [];
 	this.nodosRecibidos = [];
+	this.lineasRecibidas = [];
 	this.nodosMomentaneos = [];
+	this.figuraMandada = [];
 	this.nodoClick = null;
 	this.seApretoNodo = false;
 	this.seMando = false;
 	this.listaLineasNodos = [];
 	this.yaHayNodoParaConectar = false;
+	this.puntosDeAcuerdoALoRecibido = 0;
 }
 
 Lienzo.prototype.iniciarLienzo = function()
 {
     this.getCanvas( );
-    this.iniciarGrid(32, 25);
+    this.iniciarGrid(24, 24);
     this.iniciarJuego( );
 };
 
@@ -107,7 +119,7 @@ Lienzo.prototype.probarDibujado = function()
 
 Lienzo.prototype.iniciarJuego = function()
 {
-	this.tickInterval = setInterval(JUEGO.tick, 1000/10);
+	this.tickInterval = setInterval(JUEGO.tick, 1000/30);
 };
 
 Lienzo.prototype.procesarFiguraRecibida = function( objeto )
@@ -120,14 +132,95 @@ Lienzo.prototype.procesarFiguraRecibida = function( objeto )
 
 Lienzo.prototype.agregarFiguraRecibida = function( nodos )
 {
+	//this.compararNodosRecibidosConLosMandados( nodos );
+	this.revisarSiHaAtrapadoAlgunaGallina( nodos );
+	this.nodosRecibidos = [];
+	this.lineasRecibidas = [];
 	for(var i = 0; i < nodos.length; ++i)
 	{
 		let nodo = nodos[i];
 		let punto = new Nodo(nodo.x, nodo.y)
 		punto.color = '#3FE';
+		punto.tiempoDibujo = Date.now();
+		punto.activo = true;
 		this.nodosRecibidos.push(punto);
+		if(i <= 0) continue;
+		this.formarLineasEntreNodos( i - 1, i );
 	};
+
+	this.formarLineasEntreNodos( 0, this.nodosRecibidos.length - 1);
 }
+
+Lienzo.prototype.compararNodosMandadosConLosRecibidos = function( nodos )
+{
+	var nodosMandados = this.figuraMandada;
+	var self = this;
+	var nodosDistancia = nodos.map(function( nodo )
+	{
+		var puntoMasCercano = null;
+		var distanciaMasBaja = 10000000;
+		for(var i = 0; i < nodosMandados.length; ++i)
+		{
+			var mandado = nodosMandados[i];
+			var dist = self.obtenerDistanciaEntrePuntos(nodo.x, nodo.y, mandado.x, mandado.y);
+			if(dist <= distanciaMasBaja)
+			{
+				distanciaMasBaja = dist;
+				puntoMasCercano = mandado;
+			}
+		}
+
+		console.log("puntoMasCercanoCon: " + nodo.x + " - " + nodo.y, puntoMasCercano);
+		// Verificar que el nodo mandado pueda atrapar a alguna gallina
+		var diferenciaDePuntosEnX = puntoMasCercano.x - nodo.x;
+		if(diferenciaDePuntosEnX >= 40) diferenciaDePuntosEnX = 0;
+		var diferenciaDePuntosEnY = puntoMasCercano.y - nodo.y;
+		if(diferenciaDePuntosEnY >= 40) diferenciaDePuntosEnY = 0;
+		self.puntosDeAcuerdoALoRecibido += diferenciaDePuntosEnY + diferenciaDePuntosEnX;
+	});
+
+	if(nodos.length === nodosMandados.length)
+		this.puntosDeAcuerdoALoRecibido += 100;
+	else
+		this.puntosDeAcuerdoALoRecibido -= 10;
+
+	console.log("Diferencia de puntos: ", this.puntosDeAcuerdoALoRecibido);
+	var texto = document.querySelector( "#puntuacionText" );
+	texto.innerHTML = String(this.puntosDeAcuerdoALoRecibido);
+}
+
+Lienzo.prototype.revisarSiHaAtrapadoAlgunaGallina = function( nodos )
+{
+	var self = this;
+	JUEGO.gallinas.forEach(function( gallina )
+	{
+		for(var i = 0; i < nodos.length; ++i)
+		{
+			var nodo = nodos[i];
+			var dist = self.obtenerDistanciaEntrePuntos(gallina.deltaX, gallina.deltaY, nodo.x, nodo.y);
+			if(dist <= 60)
+			{
+				gallina.atrapar();
+				self.actualizarPuntajeDeGallinas();
+			}
+		}
+	});
+}
+
+Lienzo.prototype.actualizarPuntajeDeGallinas = function( )
+{
+	var puntaje = document.querySelector( "#puntuacionText" );
+	puntaje.innerHTML = JUEGO.gallinasAtrapadas;
+}
+
+Lienzo.prototype.formarLineasEntreNodos = function( indexUno, indexDos )
+{
+	var nodoUno = this.nodosRecibidos[ indexUno ];
+	var nodoDos = this.nodosRecibidos[ indexDos ];
+
+	var lineaNueva = new Linea(nodoUno.x, nodoUno.y, nodoDos.x, nodoDos.y);
+	this.lineasRecibidas.push(lineaNueva);
+};
 
 Lienzo.prototype.agregarNodoRecibido = function( nodo )
 {
@@ -188,6 +281,9 @@ Lienzo.prototype.dibujar = function(deltaTime)
 	this.dibujarNodos();
 	this.dibujarNodosMomentaneos();
 	this.dibujarFiguraRecibida();
+
+	if(JUEGO.activarGallinas)
+		this.dibujarGallinas( );
 };
 
 Lienzo.prototype.dibujarGrid = function()
@@ -257,7 +353,7 @@ Lienzo.prototype.dibujarArista = function(linea)
 	this.context.beginPath();
 	this.context.moveTo(linea.x1, linea.y1);
 	this.context.lineTo(linea.x2, linea.y2);
-	this.context.strokeStyle = "#CA3";
+	this.context.strokeStyle = "#7EA";
 	this.context.lineWidth = 5;
 	this.context.stroke();
 	this.context.closePath();
@@ -266,7 +362,193 @@ Lienzo.prototype.dibujarArista = function(linea)
 Lienzo.prototype.dibujarFiguraRecibida = function()
 {
 	for(var i = 0; i < this.nodosRecibidos.length; ++i)
+	{
+		if(!this.nodosRecibidos[i].activo) continue;
+		var tiempoTranscurrido = Date.now() - this.nodosRecibidos[i].tiempoDibujo;
+		if(tiempoTranscurrido >= 2000)
+		{
+			this.nodosRecibidos[i].activo = false;
+			this.nodosRecibidos[i].tiempoDibujo = 0;
+		}
+
 		this.nodosRecibidos[i].dibujar(this.context);
+		this.dibujarArista(this.lineasRecibidas[i]);
+	}
+}
+
+Lienzo.prototype.dibujarLineasRecibidas = function()
+{
+	for(var i = 0; i < this.lineasRecibidas.length; ++i)
+		this.dibujarArista(this.lineasRecibidas[i]);
+};
+
+Lienzo.prototype.dibujarGallinas = function( )
+{
+	var ctx = this.context;
+	JUEGO.gallinas.forEach(function( gallina )
+	{
+		gallina.dibujar( ctx );
+	})
+}
+
+Lienzo.prototype.obtenerUnaPosicionEnXDiferente = function( posX )
+{
+	return getRandomArbitrary(-this.width, this.width * 2);
+}
+
+Lienzo.prototype.obtenerUnaPosicionEnYDiferente = function( posY )
+{
+	return getRandomArbitrary(-this.height, this.height * 2);
+}
+
+
+// Mozilla example
+function getRandomArbitrary(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+function Gallina(puntoUno, puntoDos, vel)
+{
+	this.xUno = puntoUno.x;
+	this.yUno = puntoUno.y;
+	this.xDos = puntoDos.x;
+	this.yDos = puntoDos.y;
+	this.deltaX = puntoUno.x;
+	this.deltaY = puntoUno.y;
+	this.vel = vel;
+	this.tiempoCongelacion = 0;
+	this.tiempoAtrapado = 0;
+	this.congelar = false;
+	this.estaAtrapada = false;
+
+	JUEGO.gallinasActivas += 1;
+
+	console.log('Gallina nueva: ', JUEGO.gallinasActivas);
+}
+
+Gallina.prototype.tick = function( dt )
+{
+	if(this.estaAtrapada) return;
+	if(this.congelar)
+	{
+		var tiempo = Date.now() - this.tiempoCongelacion;
+		if(tiempo >= JUEGO.tiempoMaxCongelacion)
+		{
+			this.congelar = false;
+			this.tiempoCongelacion = 0;
+		}
+
+		return;
+	}
+
+	var vDirectorX = this.xDos - this.xUno;
+	var vDirectorY = this.yDos - this.yUno;
+
+	var vDirector = { x: vDirectorX, y: vDirectorY };
+
+	var modulo = obtenerModuloDelVector(vDirector);
+	var vUnitario = obtenerVectorUnitario(modulo, vDirector);
+    this.deltaX += vDirector.x * dt * (this.vel);
+    this.deltaY += vDirector.y * dt * (this.vel);
+
+	this.revisarSiNoHaTopadoConPared( );
+}
+
+Gallina.prototype.revisarSiNoHaTopadoConPared = function( )
+{
+	if(this.deltaX > JUEGO.canvas.lienzo.width)
+	{
+		this.reboteEnX(JUEGO.canvas.lienzo.width);
+	}
+	else if(this.deltaX < 0)
+	{
+		this.reboteEnX( 0 );
+	}
+	else if(this.deltaY > JUEGO.canvas.lienzo.height)
+	{
+		this.reboteEnY( JUEGO.canvas.lienzo.height );
+	}
+	else if(this.deltaY < 0)
+	{
+		this.reboteEnY( 0 );
+	}
+}
+
+Gallina.prototype.reboteEnX = function( posX )
+{
+	this.xUno = posX;
+	this.yUno = this.deltaY;
+
+	//this.deltaX = 0;
+	//this.deltaY = 0;
+
+	if(posX > 0)
+		this.xDos = 0;
+	else
+		this.xDos = JUEGO.canvas.width;
+	this.yDos = JUEGO.canvas.obtenerUnaPosicionEnYDiferente( 0 );
+}
+
+Gallina.prototype.reboteEnY = function( posY )
+{
+	this.xUno = this.deltaX;
+	this.yUno = posY;
+
+	//this.deltaX = 0;
+	//this.deltaY = 0;
+
+	this.xDos = JUEGO.canvas.obtenerUnaPosicionEnXDiferente( 0 );
+	if(posY > 0)
+		this.yDos = 0;
+	else
+		this.yDos = JUEGO.canvas.height;
+}
+
+Gallina.prototype.dibujar = function( ctx )
+{
+	ctx.beginPath();
+	ctx.arc(this.deltaX, this.deltaY , 3, 0, 2 * Math.PI);
+	ctx.lineWidth = 1;
+	ctx.strokeStyle = "#333";
+	ctx.stroke();
+	if(this.estaAtrapada)
+		ctx.fillStyle = "#EE9";
+	else
+		ctx.fillStyle = "#E96";
+  	ctx.fill();
+	ctx.closePath();
+}
+
+Gallina.prototype.iniciarCongelacion = function( )
+{
+	this.tiempoCongelacion = Date.now();
+	this.congelar = true;
+}
+
+Gallina.prototype.atrapar = function( )
+{
+	JUEGO.gallinasActivas -= 1;
+	JUEGO.gallinasAtrapadas += 1;
+	this.estaAtrapada = true;
+	this.tiempoAtrapado = Date.now();
+	console.log('Gallina atrapada: ', JUEGO.gallinasActivas);
+}
+
+function obtenerModuloDelVector(vector)
+{
+	var x = vector.x * vector.x;
+	var y = vector.y * vector.y;
+
+	var modulo = Math.sqrt(x + y);
+	return modulo;
+}
+
+function obtenerVectorUnitario(modulo, vector)
+{
+	return {
+	  	x: vector.x / modulo,
+		y: vector.y / modulo
+	}
 }
 
 function Linea(x1, y1, x2, y2)
@@ -387,8 +669,8 @@ function Nodo(x, y)
 {
 	this.x = x;
 	this.y = y;
-	this.radio = 6;
-	this.color = "#E73";
+	this.radio = 5;
+	this.color = "#679";
 	this.normalColor = "#E73";
 };
 
@@ -414,7 +696,13 @@ JUEGO.tick = function()
 	JUEGO.clock();
 	JUEGO.canvas.dibujar(JUEGO.deltaTime);
 	FABRICA.tick(JUEGO.deltaTime);
-	//JUEGO.senial.dibujar(JUEGO.canvas.context, JUEGO.deltaTime);
+
+	if(!JUEGO.activarGallinas) return;
+	JUEGO.revisarSiHayQueSumarUnaGallinaAlGallinero( JUEGO.deltaTime );
+	JUEGO.gallinas.forEach(function( gallina )
+	{
+		gallina.tick( JUEGO.deltaTime );
+	})
 };
 
 JUEGO.clock = function()
@@ -423,6 +711,52 @@ JUEGO.clock = function()
   	JUEGO.deltaTime = (now - this.prevTime) / 1000;
   	JUEGO.prevTime = now;
 };
+
+JUEGO.revisarSiHayQueSumarUnaGallinaAlGallinero = function( dt )
+{
+	var tiempoParaNuevaGallina = Date.now() - JUEGO.tiempoAnterior;
+	if(tiempoParaNuevaGallina >= JUEGO.tiempoDeEsperaParaUnaNuevaGallina)
+	{
+		if(JUEGO.gallinasActivas >= JUEGO.maxGallinas) return;
+		JUEGO.formarUnaNuevaGallina();
+		JUEGO.tiempoAnterior = Date.now();
+	}
+}
+
+JUEGO.formarUnaNuevaGallina = function( )
+{
+	var puntoUno = getStartPositionGallina();
+	var puntoDos = {x: getRandomArbitrary(0, JUEGO.canvas.width), y: getRandomArbitrary(0, JUEGO.canvas.height)};
+	JUEGO.gallinas.push(new Gallina( puntoUno, puntoDos, getRandomArbitrary(0.08, 0.18) ) );
+}
+
+var getStartPositionGallina = function( )
+{
+	var punto = {x: 0, y: 0};
+	var num = getRandomArbitrary(-2, 2);
+	if(num < -1)
+	{
+		punto.x = JUEGO.canvas.width / 2;
+		punto.y = 0;
+	}
+	else if(num >= -1 && num < 0)
+	{
+		punto.x = JUEGO.canvas.width / 2;
+		punto.y = JUEGO.canvas.height;
+	}
+	else if(num >= 0 && num < 1)
+	{
+		punto.x = 0;
+		punto.y = JUEGO.canvas.height / 2;
+	}
+	else if(num >= 1)
+	{
+		punto.x = JUEGO.canvas.width;
+		punto.y = JUEGO.canvas.height / 2;
+	}
+
+	return punto;
+}
 
 function Interfaz()
 {
@@ -490,7 +824,7 @@ Interfaz.prototype.mandarButtonClick = function()
 {
 	console.log("mandar figura");
 	JUEGO.canvas.seMando = true;
-	JUEGO.interfaz.revisarSiSeCompletoFigura();
+	//JUEGO.interfaz.revisarSiSeCompletoFigura();
 	//JUEGO.senial.prepararNueva();
 	JUEGO.canvas.borrarNodosYLineasEntreEllas();
 };
@@ -499,9 +833,12 @@ Interfaz.prototype.revisarSiSeCompletoFigura = function()
 {
 	var numNodos = JUEGO.canvas.nodos.length;
 	var numLineas = JUEGO.canvas.listaLineasNodos.length;
+	console.log(numNodos + "   -   " + numLineas);
+	if(numNodos > 0 && numNodos == numLineas)
+		return true;
 
-	/*if(numNodos > 0 && numNodos == numLineas)
-		JUEGO.interfaz.sumarCantidad();*/
+	return false;
+		//JUEGO.interfaz.sumarCantidad();
 };
 
 Interfaz.prototype.borrarButtonClick = function()
@@ -753,7 +1090,6 @@ LienzoCliente.prototype.iniciarGridVertical = function(alto, numero)
 
 LienzoCliente.prototype.setActivo = function( activar )
 {
-	console.log(activar);
 	this.activo = activar;
 }
 
@@ -884,7 +1220,7 @@ LienzoCliente.prototype.dibujarNodoMomentaneo = function( nodo )
 	objNodo.tiempoInicial = Date.now()
 	objNodo.pintar = true;
 	objNodo.nodo = new Nodo(nodo.x / 2, nodo.y / 2)
-	objNodo.nodo.radio = 3;
+	objNodo.nodo.radio = 2;
 	this.nodosAEliminar.push( objNodo )
 }
 
@@ -996,6 +1332,7 @@ FABRICA.responderFigura = ( ) =>
 {
 	console.log(FABRICA.indexAResponder)
 	let lienzo = FABRICA.encontrarLienzoClienteConIndex( FABRICA.indexAResponder )
+	JUEGO.canvas.compararNodosMandadosConLosRecibidos( lienzo.nodosFigura  );
 	console.log(lienzo)
 	lienzo.limpiarNodosYCanvas( );
 }
@@ -1043,7 +1380,29 @@ JUEGO.obtenerObjetoAMandar = () =>
 	let objeto = {}
 	objeto.terminado = true;
 	objeto.nodos = JUEGO.canvas.nodos;
+	JUEGO.canvas.figuraMandada = objeto.nodos;
 	return objeto;
+}
+
+JUEGO.revisarSiHaAtrapadoUnaGallina = obj =>
+{
+	JUEGO.gallinas.forEach(function(gallina)
+	{
+		var dist = JUEGO.canvas.obtenerDistanciaEntrePuntos(obj.nodo.x, obj.nodo.y, gallina.deltaX, gallina.deltaY);
+		if(dist <= 40)
+		{
+			gallina.iniciarCongelacion();
+		}
+	});
+}
+
+JUEGO.activarGallinero = () =>
+{
+	JUEGO.formarUnaNuevaGallina();
+	JUEGO.formarUnaNuevaGallina();
+	JUEGO.formarUnaNuevaGallina();
+	JUEGO.tiempoAnterior = Date.now();
+	JUEGO.activarGallinas = true;
 }
 
 var Canvas = {
@@ -1089,11 +1448,24 @@ var Canvas = {
 	activar: ( ) =>
 	{
 		JUEGO.canvas.setBackgroundActivo();
+		if(tipoJugador === "cliente")
+			JUEGO.activarGallinero();
 	},
 
 	responderFigura: ( ) =>
 	{
 		FABRICA.responderFigura();
+	},
+
+	revisarSiHaAtrapadoUnaGallina: obj =>
+	{
+		JUEGO.revisarSiHaAtrapadoUnaGallina( obj );
+	},
+
+	noSeHaCompletadoLaFigura: ( ) =>
+	{
+		console.log("Figura a completar");
+		return !JUEGO.interfaz.revisarSiSeCompletoFigura();
 	}
 
 

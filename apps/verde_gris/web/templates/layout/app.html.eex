@@ -7,18 +7,27 @@
     <meta name="description" content="">
     <meta name="author" content="">
 
-    <title>Hello VerdeGris!</title>
+    <title>-VerdeGris-</title>
     <link rel="stylesheet" href="<%= static_path(@conn, "/css/app.css") %>">
   </head>
 
   <body>
     <div class="container">
       <header class="header">
-        <nav role="navigation">
-          <ul class="nav nav-pills pull-right">
+         <div class="imagenes">
+            <div class="img-escuela img-sae">
+                <img src="http://mexico.sae.edu/sae-portal/wordpress/wp-content/themes/sae/img/logo-sae-header.png" />
+            </div>
+            <div class="img-escuela img-erlang">
+                <img src="https://rollbar.com/assets/homepage/images/errorpages/erlang_logo.svg" />
+            </div>
+            <div class="img-escuela img-elixir">
+                <img src="http://elixir-lang.org/images/logo/logo.png" />
+            </div>
+        </div>
+          <!--<ul class="nav nav-pills pull-right">
             <li><a href="http://www.phoenixframework.org/docs">Get Started</a></li>
-          </ul>
-        </nav>
+        </ul>-->
         <span class="logo"></span>
       </header>
 

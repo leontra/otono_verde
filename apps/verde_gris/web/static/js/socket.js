@@ -34,6 +34,7 @@ $("#canvasContainer").on("click", "#myCanvas", evento =>
     let objMandar = logica.canvas.obtenerNodoAMandar( evento.offsetX, evento.offsetY )
     if(tipoJugador === "cliente")
     {
+        logica.canvas.revisarSiHaAtrapadoUnaGallina( objMandar );
         channel.push("transmision:transmitir_objeto", {"objeto": objMandar})
     }
     else
@@ -50,7 +51,13 @@ $("#canvasContainer").on("click", "#myCanvas", evento =>
 $("#interfaz").on("click", "#mandarButton", evento =>
 {
     if(tipoJugador === "fabrica") return;
+    if(logica.canvas.noSeHaCompletadoLaFigura())
+    {
+        alert("No se ha completado la figura");
+        return;
+    }
     let objMandar = logica.canvas.obtenerObjetoAMandar( )
+
     logica.canvas.mandarFigura()
     channel.push("transmision:transmitir_objeto", {"objeto": objMandar})
 })
@@ -104,7 +111,6 @@ channel.on('shout', payload =>
 {
   if (payload != undefined)
   {
-      console.log("Shout, ", payload.objeto);
       logica.canvas.figuraRecibida(payload.objeto)
   }
 

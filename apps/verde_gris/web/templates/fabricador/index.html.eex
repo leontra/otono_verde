@@ -12,12 +12,18 @@
 <div id="interfaz">
 </div>
 
+<div id="puntuacion">
+    <div>
+        <p>Puntaje: </p><p id="puntuacionText">0</p>
+    </div>
+</div>
+
 <!--<div id="cantidad">
 	<p id="normal">10000<span id="score">/0</span></p>
 </div>-->
 
 <script>
-    let tipoJugador = "fabrica";
+    var tipoJugador = "fabrica";
 </script>
 <script src="<%= static_path(@conn, "/js/jquery.min.js") %>"></script>
 <script src="<%= static_path(@conn, "/js/app.js") %>"></script>
