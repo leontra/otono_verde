@@ -11,8 +11,8 @@ defmodule VerdeGris.Mixfile do
      elixir: "~> 1.0",
      elixirc_paths: elixirc_paths(Mix.env),
      compilers: [:phoenix, :gettext] ++ Mix.compilers,
-     build_embedded: Mix.env == :prod,
-     start_permanent: Mix.env == :prod,
+     build_embedded: Mix.env == :dev,
+     start_permanent: Mix.env == :dev,
      deps: deps]
   end
 
@@ -32,12 +32,13 @@ defmodule VerdeGris.Mixfile do
   #
   # Type `mix help deps` for examples and options.
   defp deps do
-    [{:phoenix, "~> 1.1.4"},
-     {:phoenix_html, "~> 2.4"},
-     {:phoenix_live_reload, "~> 1.0", only: :dev},
-     {:gettext, "~> 0.9"},
-     {:cowboy, "~> 1.0"},
-     {:uuid, "~> 1.1" },
-     {:mecanismo_transmision, in_umbrella: true}]
+    [
+      {:phoenix, "~> 1.6.13"},
+      {:phoenix_html, "~> 3.0"},
+      {:phoenix_live_reload, "~> 1.2", only: :dev},
+      {:gettext, "~> 0.18"},
+      {:plug_cowboy, "~> 2.5"},
+      {:uuid, "~> 1.1" },
+      {:mecanismo_transmision, in_umbrella: true}]
   end
 end
